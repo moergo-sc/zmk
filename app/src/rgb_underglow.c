@@ -39,6 +39,18 @@
 #include <zmk/split/central.h>
 #endif
 
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED) && CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED > 0 &&            \
+    CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED < CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#include <zmk/split/central.h>
+#else
+#include <zmk/split/peripheral.h>
+#endif
+
+BUILD_ASSERT(CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED >= CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN,
+             "ERROR: RGB underglow wired maximum brightness is less than minimum brightness");
+#endif
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if !DT_HAS_CHOSEN(zmk_underglow)
@@ -135,14 +147,31 @@ static const struct device *const ext_power = DEVICE_DT_GET(DT_INST(0, zmk_ext_p
 
 static void zmk_rgb_set_ext_power(bool wanted);
 
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED) && CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED > 0 &&            \
+    CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED < CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX
+static uint8_t effective_brt_max = CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX;
+
+// Updated once per frame so brightness cannot change mid-frame
+static void zmk_led_update_brt_max(void) {
+    effective_brt_max = zmk_split_wired_is_selected() ? CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED
+                                                      : CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX;
+}
+
+#else
+
+static const uint8_t effective_brt_max = CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX;
+#define zmk_led_update_brt_max() ((void)0)
+
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED) && CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED
+
 static struct zmk_led_hsb hsb_scale_min_max(struct zmk_led_hsb hsb) {
     hsb.b = CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN +
-            (CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX - CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN) * hsb.b / BRT_MAX;
+            (effective_brt_max - CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN) * hsb.b / BRT_MAX;
     return hsb;
 }
 
 static struct zmk_led_hsb hsb_scale_zero_max(struct zmk_led_hsb hsb) {
-    hsb.b = hsb.b * CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX / BRT_MAX;
+    hsb.b = hsb.b * effective_brt_max / BRT_MAX;
     return hsb;
 }
 
@@ -263,7 +292,7 @@ static void zmk_rgb_underglow_low_battery_warning(int64_t elapsed) {
     int phase = elapsed % LOW_BATTERY_WARNING_PULSE_MILLIS;
     int brightness =
         MAX(0, LOW_BATTERY_WARNING_FADE_MILLIS - abs(phase - LOW_BATTERY_WARNING_FADE_MILLIS));
-    int peak = 255 * MIN(LOW_BATTERY_WARNING_BRT, CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX) / BRT_MAX;
+    int peak = 255 * MIN(LOW_BATTERY_WARNING_BRT, effective_brt_max) / BRT_MAX;
     struct led_rgb color = {.r = peak * brightness / LOW_BATTERY_WARNING_FADE_MILLIS};
 
     for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
@@ -499,6 +528,8 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
     if (atomic_test_bit(&inhibit, RGB_INHIBIT_SLEEP)) {
         return;
     }
+
+    zmk_led_update_brt_max();
 
     if (status_state.active) {
         // Submissions to the work queue can be coalesced: recalculate the
