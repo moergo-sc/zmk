@@ -50,6 +50,7 @@ int zmk_split_transport_peripheral_command_handler(
         if (err) {
             LOG_ERR("Failed to invoke behavior %s: %d", binding.behavior_dev, err);
         }
+        return err;
     }
     default:
         LOG_WRN("Unhandled command type %d", cmd.type);
@@ -65,6 +66,10 @@ int zmk_split_peripheral_report_event(const struct zmk_split_transport_periphera
     }
 
     return active_transport->api->report_event(event);
+}
+
+const struct zmk_split_transport_peripheral *zmk_split_peripheral_get_active_transport(void) {
+    return active_transport;
 }
 
 static int select_first_available_transport(void) {
