@@ -129,7 +129,6 @@ config ZMK_USB_BOOT
     bool "USB Boot Protocol Support"
     depends on ZMK_USB
     select USB_HID_BOOT_PROTOCOL
-    select USB_DEVICE_SOF
 
 if ZMK_USB
 
@@ -302,6 +301,15 @@ config ZMK_RGB_UNDERGLOW_BRT_MIN
 config ZMK_RGB_UNDERGLOW_BRT_MAX
     int "RGB underglow maximum brightness in percent"
     range ZMK_RGB_UNDERGLOW_BRT_MIN 100
+
+config ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED
+    int "RGB underglow maximum brightness in percent when wired split is in use"
+    depends on ZMK_SPLIT_WIRED
+    range 0 100
+    help
+      Replaces ZMK_RGB_UNDERGLOW_BRT_MAX while the wired transport is selected,
+      for boards that power the peripheral over the split cable. Set to 0 to
+      disable.
 
 config ZMK_RGB_UNDERGLOW_HUE_STEP
     int "RGB underglow hue step in degrees"

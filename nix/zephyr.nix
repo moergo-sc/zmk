@@ -35,10 +35,15 @@ stdenvNoCC.mkDerivation {
   name = "zephyr";
   src = modules.zephyr.src;
 
-  # Backport of the zephyrproject-rtos/zephyr#82130 input_report() guard that
-  # refuses to block in the system workqueue, extended to also refuse to block
-  # in the input thread.
-  patches = [ ./input-report-no-block.patch ];
+  patches = [
+    # Backport of the zephyrproject-rtos/zephyr#82130 input_report() guard that
+    # refuses to block in the system workqueue, extended to also refuse to block
+    # in the input thread.
+    ./input-report-no-block.patch
+    # Backport of the zephyrproject-rtos/zephyr#123292 bluetooth patch to reset
+    # the incompat state on a rejected peripheral Connection Parameters Request
+    ./bluetooth-reset-incompat.patch
+  ];
 
   dontBuild = true;
 
